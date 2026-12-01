@@ -39,13 +39,13 @@ use Sylament\Schemas\State\Casts\EnumStateCast;
 use Sylament\Schemas\State\Casts\OptionsArrayStateCast;
 use Sylament\Schemas\State\Casts\OptionStateCast;
 use Sylament\Support\Components\Attributes\Exposed;
-use Sylament\Support\Icons\IconManager;
+use Sylament\Support\Components\Concerns\HasIconManager;
+use Sylament\Support\Twig\Template;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Choice;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Type;
-use Symfony\Contracts\Service\Attribute\Required;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 use TypeError;
@@ -68,13 +68,14 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
     use Concerns\HasNestedRecursiveValidationConstraints;
     use HasAffixes;
     use HasExtraInputAttributes;
+    use HasIconManager;
     use HasLoadingMessage;
     use HasOptions;
     use HasRelationship {
         relationship as traitRelationship;
     }
 
-    protected string|Closure|null $template = '@SylamentForms/partials/Select/index.html.twig';
+    protected string $template = '@SylamentForms/partials/Select/index.html.twig';
 
     protected bool|Closure $isMultiple = false;
 
@@ -116,9 +117,9 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
     protected ?Closure $createOptionUsing = null;
 
-    protected string|Markup|TranslatableInterface|Closure|null $createOptionModalHeading = null;
+    protected string|Markup|Template|TranslatableInterface|Closure|null $createOptionModalHeading = null;
 
-    protected string|Markup|TranslatableInterface|Closure|null $editOptionModalHeading = null;
+    protected string|Markup|Template|TranslatableInterface|Closure|null $editOptionModalHeading = null;
 
     protected ?Closure $modifyCreateOptionActionUsing = null;
 
@@ -137,9 +138,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
     protected ?object $cachedSelectedRecord = null;
 
-    private mixed $cachedSelectedRecordState = null;
-
-    private ?IconManager $iconManager = null;
+    protected mixed $cachedSelectedRecordState = null;
 
     protected function setUp(): void
     {
@@ -164,12 +163,6 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
             static fn (Select $component): ?Action => $component->getCreateOptionAction(),
             static fn (Select $component): ?Action => $component->getEditOptionAction(),
         ]);
-    }
-
-    #[Required]
-    public function setIconManager(IconManager $iconManager): void
-    {
-        $this->iconManager = $iconManager;
     }
 
     public function boolean(string|TranslatableInterface|null $trueLabel = null, string|TranslatableInterface|null $falseLabel = null, string|TranslatableInterface|null $placeholder = null): static
@@ -701,7 +694,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
      */
     public function refreshSelectedOptionLabel(): void
     {
-        $this->getLiveComponent()->dispatchBrowserEvent('sylament:select-refresh-selected-option-label', [
+        $this->getLiveComponent()->dispatchBrowserEvent('sy:select-refresh-selected-option-label', [
             'statePath' => $this->getStatePath(),
         ]);
     }
@@ -812,7 +805,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                 $action->halt();
             })
             ->color('gray')
-            ->icon($this->resolveOptionActionIcon(FormsIconAlias::COMPONENTS_SELECT_ACTIONS_CREATE_OPTION, 'heroicons:plus-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_SELECT_ACTIONS_CREATE_OPTION, 'heroicons:plus-20-solid'))
             ->iconButton()
             ->modalHeading($this->getCreateOptionModalHeading() ?? new TranslatableMessage('components.select.actions.create_option.modal.heading', domain: 'sylament-forms'))
             ->modalSubmitActionLabel(new TranslatableMessage('components.select.actions.create_option.modal.actions.create.label', domain: 'sylament-forms'))
@@ -824,14 +817,14 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
         return $this->applyOptionActionModifiers($action, $this->modifyCreateOptionActionUsing);
     }
 
-    public function createOptionModalHeading(string|Markup|TranslatableInterface|Closure|null $heading): static
+    public function createOptionModalHeading(string|Markup|Template|TranslatableInterface|Closure|null $heading): static
     {
         $this->createOptionModalHeading = $heading;
 
         return $this;
     }
 
-    public function editOptionModalHeading(string|Markup|TranslatableInterface|Closure|null $heading): static
+    public function editOptionModalHeading(string|Markup|Template|TranslatableInterface|Closure|null $heading): static
     {
         $this->editOptionModalHeading = $heading;
 
@@ -937,7 +930,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
                 $component->refreshSelectedOptionLabel();
             })
             ->color('gray')
-            ->icon($this->resolveOptionActionIcon(FormsIconAlias::COMPONENTS_SELECT_ACTIONS_EDIT_OPTION, 'heroicons:pencil-square-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_SELECT_ACTIONS_EDIT_OPTION, 'heroicons:pencil-square-20-solid'))
             ->iconButton()
             ->modalHeading($this->getEditOptionModalHeading() ?? new TranslatableMessage('components.select.actions.edit_option.modal.heading', domain: 'sylament-forms'))
             ->modalSubmitActionLabel(new TranslatableMessage('components.select.actions.edit_option.modal.actions.save.label', domain: 'sylament-forms'))
@@ -966,12 +959,12 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
 
     public function getCreateOptionModalHeading(): string|Markup|null
     {
-        return $this->translateText($this->evaluate($this->createOptionModalHeading));
+        return $this->translateText($this->renderTemplate($this->evaluate($this->createOptionModalHeading)));
     }
 
     public function getEditOptionModalHeading(): string|Markup|null
     {
-        return $this->translateText($this->evaluate($this->editOptionModalHeading));
+        return $this->translateText($this->renderTemplate($this->evaluate($this->editOptionModalHeading)));
     }
 
     /**
@@ -1143,6 +1136,7 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
         $isNative = ! ($this->isSearchable() || $this->isMultiple() || $this->isHtmlAllowed()) && $this->isNative();
 
         return [
+            ...parent::getExtraTemplateData(),
             'options' => $options,
             'optionsForJs' => $isNative ? [] : $this->transformOptionsForJs($options),
             'selectedOptions' => $isNative ? [] : $this->getSelectedOptions($options),
@@ -1258,6 +1252,8 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
      * empty or limited by design, and an `ignoreRecord:` one leaves out the
      * bound record a stored self-reference still names, so neither is the truth
      * about a submitted value.
+     *
+     * @internal
      */
     protected function hasFullOptionMap(): bool
     {
@@ -1591,10 +1587,5 @@ class Select extends Field implements Contracts\CanDisableOptions, Contracts\Has
             implode(', ', $paths),
             $using,
         ));
-    }
-
-    private function resolveOptionActionIcon(string $alias, string $fallback): string|BackedEnum|Markup
-    {
-        return ($this->iconManager ??= new IconManager())->resolve($alias) ?? $fallback;
     }
 }

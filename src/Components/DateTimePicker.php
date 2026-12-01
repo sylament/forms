@@ -32,7 +32,7 @@ class DateTimePicker extends Field implements Contracts\HasAffixes
     use HasExtraInputAttributes;
     use HasStep;
 
-    protected string|Closure|null $template = '@SylamentForms/partials/DateTimePicker/index.html.twig';
+    protected string $template = '@SylamentForms/partials/DateTimePicker/index.html.twig';
 
     protected string|Closure|null $format = null;
 
@@ -71,6 +71,7 @@ class DateTimePicker extends Field implements Contracts\HasAffixes
     public function getExtraTemplateData(): array
     {
         return [
+            ...parent::getExtraTemplateData(),
             'minAttribute' => $this->getBoundaryAttribute($this->getMinDate()),
             'maxAttribute' => $this->getBoundaryAttribute($this->getMaxDate()),
         ];
@@ -314,6 +315,8 @@ class DateTimePicker extends Field implements Contracts\HasAffixes
      * that escapes it or that the record does not declare, or any other target
      * type — leaves the cast writing a string in {@see getFormat()}, which is what
      * Filament's own cast always writes.
+     *
+     * @internal
      *
      * @return class-string<DateTimeInterface>|null
      */

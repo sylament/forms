@@ -1,8 +1,12 @@
 import { Controller } from "@hotwired/stimulus";
-import { type Component, getComponent } from "@symfony/ux-live-component";
-import { uncloak } from "../utils/cloak.js";
-import { resolveLiveHost } from "../utils/live_host.js";
-import { orderBeforeDrag, ReorderAnnouncer, readMoveControl } from "../utils/reorder_announcer.js";
+import {
+  orderBeforeDrag,
+  ReorderAnnouncer,
+  readMoveControl,
+  resolveLiveHost,
+  uncloak,
+} from "@sylament/support";
+import type { Component } from "@symfony/ux-live-component";
 
 const IDENTIFIER = "sylament--forms--repeater";
 const COLLAPSED_CLASS = "sy-collapsed";
@@ -25,7 +29,7 @@ type SortableEndDetail = {
  * The repeater's client-side chrome: each item's collapse state, owned by the item once this
  * controller has stamped it (`data-collapsed` — a recorded attribute the live morph replays, where
  * the server's `sy-collapsed` class is first paint only), collapse-all/expand-all over this
- * repeater's own items, the `expand` reveal the schema root dispatches after a validation failure,
+ * repeater's own items, the `sy:expand` reveal the schema root dispatches after a validation failure,
  * the drag-and-drop bridge that turns the sortable control's new order into the host's `reorder`
  * action, and the announcement of a landed move, `reordering.js`'s screen-reader half.
  */
@@ -36,6 +40,7 @@ export default class extends Controller<HTMLElement> {
     key: String,
     persist: Boolean,
     movedMessage: String,
+    locale: String,
   };
 
   declare readonly itemTargets: HTMLElement[];
@@ -46,6 +51,7 @@ export default class extends Controller<HTMLElement> {
   declare readonly persistValue: boolean;
   declare readonly hasMovedMessageValue: boolean;
   declare readonly movedMessageValue: string;
+  declare readonly localeValue: string;
 
   #component: Component | null = null;
   #announcer: ReorderAnnouncer | null = null;
@@ -86,6 +92,7 @@ export default class extends Controller<HTMLElement> {
       descriptions: () => this.reorderDescriptionTargets,
       status: () => (this.hasReorderStatusTarget ? this.reorderStatusTarget : null),
       movedMessage: () => this.movedMessageValue,
+      locale: () => this.localeValue,
       restoreFocus: true,
     });
   }
@@ -148,7 +155,7 @@ export default class extends Controller<HTMLElement> {
       return;
     }
 
-    const component = this.#component ?? (await this.#host());
+    const component = this.#component ?? (await resolveLiveHost(this.element));
     const request = () =>
       component.action("mountAction", {
         name: "reorder",
@@ -178,18 +185,6 @@ export default class extends Controller<HTMLElement> {
       },
       request,
     );
-  }
-
-  async #host(): Promise<Component> {
-    const root = this.element.closest<HTMLElement>('[data-controller~="live"]');
-
-    if (root === null) {
-      throw new Error(
-        "The sylament--forms--repeater controller needs a live component host to reorder.",
-      );
-    }
-
-    return getComponent(root);
   }
 
   /**

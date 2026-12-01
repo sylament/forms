@@ -3,83 +3,98 @@
 {% set repeaterStimulus = hasController ? stimulus_controller(repeaterController, {
     key: component.getKey,
     movedMessage: announcesReordering ? 'components.repeater.reordering.moved'|trans({label: '__LABEL__', position: '__POSITION__', count: '__COUNT__'}, domain: 'sylament-forms') : null,
+    locale: announcesReordering ? app.locale|replace({_: '-'}) : null,
 }) : null %}
 {% set sortableStimulus = isDragReorderable ? stimulus_controller(sortableController, {
     animationDuration: animationDuration,
-})|stimulus_action(repeaterController, 'reorder', sortableController ~ ':end') : null %}
+})|stimulus_action(repeaterController, 'reorder', 'sy:sortable-end') : null %}
 {% set moveActionClass = component.isReorderableWithButtons ? null : 'sy-sr-only' %}
 
-<twig:SylamentForms:FieldWrapper :field="component" :labelAsHeading="true">
-    <div
-            {{ attrs({
-                class: ['sy', 'sy-fo-simple-repeater'],
-                id: component.getId,
-                role: 'group',
-                'aria-labelledby': component.getId ~ '-label',
-                'aria-describedby': component.getAccessibilityAttributes['aria-describedby'],
-            }, repeaterStimulus) }}
-    >
-        {% import '@SylamentForms/partials/Repeater/Reordering.html.twig' as reordering %}
+{% import '@SylamentForms/partials/Repeater/Reordering.html.twig' as reordering %}
 
-        {% if announcesReordering %}
-            {{ reordering.status(component.getId) }}
-        {% endif %}
+{% set control %}
+    {% block repeater_control %}
+        <div
+                {{ sy_attrs({
+                    class: ['sy', 'sy-fo-simple-repeater'],
+                    id: component.getId,
+                    role: 'group',
+                    'aria-labelledby': component.getId ~ '-label',
+                    'aria-describedby': component.getAccessibilityAttributes['aria-describedby'],
+                }, repeaterStimulus) }}
+        >
+            {% if announcesReordering %}
+                {{ reordering.status(component.getId) }}
+            {% endif %}
 
-        {% if itemRows is not empty %}
-            <ul {{ attrs({class: 'sy-fo-simple-repeater-items'}, grid(gridColumns), sortableStimulus) }}>
-                {% for row in itemRows %}
-                    <li
-                            {{ attrs({
-                                class: 'sy-fo-simple-repeater-item',
-                                id: component.getKey ~ '.' ~ row.key,
-                                'data-item-key': row.key,
-                                'data-sortable-item': isDragReorderable ? row.key : null,
-                            }) }}
-                    >
-                        <div class="sy-fo-simple-repeater-item-content">
-                            {{ renderComponent(row.schema) }}
-                        </div>
+            {% if itemRows is not empty %}
+                {% block repeater_items %}
+                    <ul {{ sy_attrs({class: 'sy-fo-simple-repeater-items'}, sy_grid(gridColumns), sortableStimulus) }}>
+                        {% for row in itemRows %}
+                            <li
+                                    {{ sy_attrs({
+                                        class: 'sy-fo-simple-repeater-item',
+                                        id: component.getKey ~ '.' ~ row.key,
+                                        'data-item-key': row.key,
+                                        'data-sortable-item': isDragReorderable ? row.key : null,
+                                    }) }}
+                            >
+                                {% block repeater_item_content %}
+                                    <div class="sy-fo-simple-repeater-item-content">
+                                        {{ sy_render_component(row.schema) }}
+                                    </div>
+                                {% endblock repeater_item_content %}
 
-                        {% if row.reorderAction or row.moveUpAction or row.moveDownAction or row.extraItemActions is not empty or row.cloneAction or row.deleteAction %}
-                            <ul class="sy-fo-simple-repeater-item-actions">
-                                {% if row.reorderAction %}
-                                    <li>{{ renderComponent(row.reorderAction) }}</li>
+                                {% if row.reorderAction or row.moveUpAction or row.moveDownAction or row.extraItemActions is not empty or row.cloneAction or row.deleteAction %}
+                                    {% block repeater_item_actions %}
+                                        <ul class="sy-fo-simple-repeater-item-actions">
+                                            {% if row.reorderAction %}
+                                                <li>{{ sy_render_component(row.reorderAction) }}</li>
+                                            {% endif %}
+
+                                            {% if row.moveUpAction %}
+                                                <li {{ sy_attrs({class: moveActionClass}) }}>{{ sy_render_component(row.moveUpAction) }}</li>
+                                            {% endif %}
+
+                                            {% if row.moveDownAction %}
+                                                <li {{ sy_attrs({class: moveActionClass}) }}>{{ sy_render_component(row.moveDownAction) }}</li>
+                                            {% endif %}
+
+                                            {% for extraItemAction in row.extraItemActions %}
+                                                <li>{{ sy_render_component(extraItemAction) }}</li>
+                                            {% endfor %}
+
+                                            {% if row.cloneAction %}
+                                                <li>{{ sy_render_component(row.cloneAction) }}</li>
+                                            {% endif %}
+
+                                            {% if row.deleteAction %}
+                                                <li>{{ sy_render_component(row.deleteAction) }}</li>
+                                            {% endif %}
+                                        </ul>
+                                    {% endblock repeater_item_actions %}
                                 {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endblock repeater_items %}
+            {% endif %}
 
-                                {% if row.moveUpAction %}
-                                    <li {{ attrs({class: moveActionClass}) }}>{{ renderComponent(row.moveUpAction) }}</li>
-                                {% endif %}
+            {% if addAction %}
+                {% block repeater_add_action %}
+                    <div {{ sy_attrs({class: ['sy-fo-simple-repeater-add', component.getAddActionAlignmentClass]}) }}>
+                        {{ sy_render_component(addAction) }}
+                    </div>
+                {% endblock repeater_add_action %}
+            {% endif %}
 
-                                {% if row.moveDownAction %}
-                                    <li {{ attrs({class: moveActionClass}) }}>{{ renderComponent(row.moveDownAction) }}</li>
-                                {% endif %}
+            {% if announcesReordering %}
+                {{ reordering.descriptions(itemRows) }}
+            {% endif %}
+        </div>
+    {% endblock repeater_control %}
+{% endset %}
 
-                                {% for extraItemAction in row.extraItemActions %}
-                                    <li>{{ renderComponent(extraItemAction) }}</li>
-                                {% endfor %}
-
-                                {% if row.cloneAction %}
-                                    <li>{{ renderComponent(row.cloneAction) }}</li>
-                                {% endif %}
-
-                                {% if row.deleteAction %}
-                                    <li>{{ renderComponent(row.deleteAction) }}</li>
-                                {% endif %}
-                            </ul>
-                        {% endif %}
-                    </li>
-                {% endfor %}
-            </ul>
-        {% endif %}
-
-        {% if addAction %}
-            <div {{ attrs({class: ['sy-fo-simple-repeater-add', component.getAddActionAlignmentClass]}) }}>
-                {{ renderComponent(addAction) }}
-            </div>
-        {% endif %}
-
-        {% if announcesReordering %}
-            {{ reordering.descriptions(itemRows) }}
-        {% endif %}
-    </div>
-</twig:SylamentForms:FieldWrapper>
+<twig:component :is="component.getFieldWrapperView" :field="component" :labelAsHeading="true">
+    {{ control }}
+</twig:component>

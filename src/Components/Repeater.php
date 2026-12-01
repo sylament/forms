@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Sylament\Forms\Components;
 
-use BackedEnum;
 use Closure;
 use LogicException;
 use Sylament\Actions\Action;
@@ -26,17 +25,17 @@ use Sylament\Schemas\Schema;
 use Sylament\Schemas\State\AssociationTarget;
 use Sylament\Schemas\State\Casts\ObjectStateCast;
 use Sylament\Schemas\State\RecordTarget;
+use Sylament\Support\Components\Concerns\HasIconManager;
 use Sylament\Support\Components\Concerns\HasReorderAnimationDuration;
 use Sylament\Support\Enums\Alignment;
 use Sylament\Support\Enums\Size;
 use Sylament\Support\Enums\VerticalAlignment;
-use Sylament\Support\Icons\IconManager;
+use Sylament\Support\Twig\Template;
 use Symfony\Component\PropertyAccess\Exception\AccessException;
 use Symfony\Component\Translation\TranslatableMessage;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\Constraints\Count;
 use Symfony\Component\Validator\Constraints\Type;
-use Symfony\Contracts\Service\Attribute\Required;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 
@@ -55,6 +54,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     use CanLimitItemsCount;
     use HasContainerGridLayout;
     use HasExtraItemActions;
+    use HasIconManager;
     use HasReorderAnimationDuration;
 
     public const string TEMPLATE = '@SylamentForms/partials/Repeater/index.html.twig';
@@ -102,6 +102,8 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
      * keyed by the key that collection holds the element under — recorded by the
      * last relationship save, since only the write knows the pairing.
      *
+     * @internal state of `saveItemsToRelationship()`
+     *
      * @var array<int|string, string>|null
      */
     protected ?array $itemKeysByCollectionKey = null;
@@ -118,6 +120,9 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
 
     protected ?Closure $normalizeItemsUsing = null;
 
+    /**
+     * @internal
+     */
     protected ?ObjectStateCast $cachedItemCast = null;
 
     protected string|Closure|null $orderColumn = null;
@@ -128,7 +133,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
 
     protected ?Closure $mutateRelationshipDataBeforeSaveUsing = null;
 
-    protected string|Markup|TranslatableInterface|Closure|null $itemLabel = null;
+    protected string|Markup|Template|TranslatableInterface|Closure|null $itemLabel = null;
 
     protected bool|Closure $hasItemNumbers = false;
 
@@ -181,8 +186,6 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
 
     protected Action|Closure|null $modifyReorderActionUsing = null;
 
-    private ?IconManager $iconManager = null;
-
     protected function setUp(): void
     {
         parent::setUp();
@@ -208,12 +211,6 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
         ]);
 
         $this->mutateDehydratedStateUsing(static fn (Repeater $component, mixed $state): array => $component->dehydrateItems(is_array($state) ? $state : []));
-    }
-
-    #[Required]
-    public function setIconManager(IconManager $iconManager): void
-    {
-        $this->iconManager = $iconManager;
     }
 
     public function ownsRecordSubtree(): bool
@@ -679,7 +676,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
         return $this;
     }
 
-    public function itemLabel(string|Markup|TranslatableInterface|Closure|null $label): static
+    public function itemLabel(string|Markup|Template|TranslatableInterface|Closure|null $label): static
     {
         $this->itemLabel = $label;
 
@@ -690,7 +687,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $container = $this->getChildSchema($key);
 
-        return $this->translateText($this->evaluate($this->itemLabel, [
+        return $this->translateText($this->renderTemplate($this->evaluate($this->itemLabel, [
             'container' => $container,
             'index' => $index,
             'item' => $container,
@@ -698,7 +695,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
             'schema' => $container,
             'state' => $container?->getStateSnapshot() ?? [],
             'uuid' => $key,
-        ]));
+        ])));
     }
 
     public function hasItemLabels(): bool
@@ -867,7 +864,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
 
     public function getTemplate(): ?string
     {
-        return $this->evaluate($this->template) ?? ($this->isTable() ? self::TABLE_TEMPLATE : $this->evaluate($this->defaultTemplate));
+        return $this->template ?? ($this->isTable() ? self::TABLE_TEMPLATE : $this->evaluate($this->defaultTemplate));
     }
 
     public function getAddAction(): Action
@@ -968,7 +965,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getDeleteActionName())
             ->label(new TranslatableMessage('components.repeater.actions.delete.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_DELETE, 'heroicons:trash-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_DELETE, 'heroicons:trash-20-solid'))
             ->color('danger')
             ->action(function (array $arguments, Repeater $component): void {
                 $items = $component->getRawState();
@@ -1003,7 +1000,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getCloneActionName())
             ->label(new TranslatableMessage('components.repeater.actions.clone.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_CLONE, 'heroicons:square-2-stack-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_CLONE, 'heroicons:square-2-stack-20-solid'))
             ->color('gray')
             ->action(function (array $arguments, Repeater $component): void {
                 $items = $component->getRawState();
@@ -1052,7 +1049,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getMoveUpActionName())
             ->label(new TranslatableMessage('components.repeater.actions.move_up.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_MOVE_UP, 'heroicons:arrow-up-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_MOVE_UP, 'heroicons:arrow-up-20-solid'))
             ->color('gray')
             ->action(function (array $arguments, Repeater $component): void {
                 $items = $component->getRawState();
@@ -1084,7 +1081,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getMoveDownActionName())
             ->label(new TranslatableMessage('components.repeater.actions.move_down.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_MOVE_DOWN, 'heroicons:arrow-down-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_MOVE_DOWN, 'heroicons:arrow-down-20-solid'))
             ->color('gray')
             ->action(function (array $arguments, Repeater $component): void {
                 $items = $component->getRawState();
@@ -1186,7 +1183,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getReorderActionName())
             ->label(new TranslatableMessage('components.repeater.actions.reorder.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_REORDER, 'heroicons:arrows-up-down-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_REORDER, 'heroicons:arrows-up-down-20-solid'))
             ->color('gray')
             ->action(function (array $arguments, Repeater $component): void {
                 $order = $arguments['items'] ?? null;
@@ -1233,7 +1230,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getCollapseActionName())
             ->label(new TranslatableMessage('components.repeater.actions.collapse.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_COLLAPSE, 'heroicons:chevron-up-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_COLLAPSE, 'heroicons:chevron-up-20-solid'))
             ->color('gray')
             ->liveComponentClickHandlerEnabled(false)
             ->iconButton()
@@ -1258,7 +1255,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     {
         $action = Action::make($this->getExpandActionName())
             ->label(new TranslatableMessage('components.repeater.actions.expand.label', domain: 'sylament-forms'))
-            ->icon($this->resolveActionIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_EXPAND, 'heroicons:chevron-down-20-solid'))
+            ->icon($this->resolveIcon(FormsIconAlias::COMPONENTS_REPEATER_ACTIONS_EXPAND, 'heroicons:chevron-down-20-solid'))
             ->color('gray')
             ->liveComponentClickHandlerEnabled(false)
             ->iconButton()
@@ -1432,6 +1429,7 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
         }
 
         return [
+            ...parent::getExtraTemplateData(),
             'itemRows' => $itemRows,
             'addAction' => ($isAddable && $addAction?->isVisible()) ? $addAction : null,
             'hasController' => $isCollapsible || $hasMoveActions,
@@ -1560,14 +1558,6 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
     }
 
     /**
-     * The icon a user's alias override names, or the shipped default.
-     */
-    private function resolveActionIcon(string $alias, string $fallback): string|BackedEnum|Markup
-    {
-        return ($this->iconManager ??= new IconManager())->resolve($alias) ?? $fallback;
-    }
-
-    /**
      * Item schemas only depend on the raw state's structure — the item keys, their
      * order, and whether each holds an array — since fields inside the items read
      * their values from the live raw state. Comparing a structural fingerprint
@@ -1646,6 +1636,8 @@ class Repeater extends Field implements HasExtraItemActionsContract, HasKeyedIte
      * Simple mode carries one scalar per item where the item pipeline works in
      * item arrays, so a scalar is wrapped under the simple field's name on the way
      * in ({@see dehydrateItems()} plucks it back out on the way out).
+     *
+     * @internal
      */
     protected function wrapSimpleItemData(mixed $itemData): mixed
     {

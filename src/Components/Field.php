@@ -27,6 +27,7 @@ use Sylament\Schemas\Schema;
 use Sylament\Schemas\State\Casts\Contracts\StateCast;
 use Sylament\Schemas\State\Casts\EnumStateCast;
 use Sylament\Support\Enums\Size;
+use Sylament\Support\Twig\Template;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 
@@ -140,7 +141,7 @@ abstract class Field extends Component implements HasValidationConstraints
      */
     public function getDescriptionIds(): array
     {
-        if ($this->getContainer()->getFieldWrapperView() === FusedGroup::PLAIN_FIELD_WRAPPER_VIEW) {
+        if ($this->getFieldWrapperView() === FusedGroup::PLAIN_FIELD_WRAPPER_VIEW) {
             return [];
         }
 
@@ -209,6 +210,8 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
+     * @internal
+     *
      * @phpstan-assert class-string<BackedEnum> $enum
      */
     protected function assertBackedEnum(string $enum): void
@@ -234,9 +237,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function aboveLabel(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function aboveLabel(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::ABOVE_LABEL_SCHEMA_KEY);
 
@@ -244,9 +247,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function belowLabel(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function belowLabel(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::BELOW_LABEL_SCHEMA_KEY);
 
@@ -254,9 +257,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function beforeLabel(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function beforeLabel(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::BEFORE_LABEL_SCHEMA_KEY);
 
@@ -264,9 +267,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function afterLabel(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function afterLabel(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::AFTER_LABEL_SCHEMA_KEY);
 
@@ -274,9 +277,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function aboveContent(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function aboveContent(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::ABOVE_CONTENT_SCHEMA_KEY);
 
@@ -284,9 +287,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function belowContent(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function belowContent(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::BELOW_CONTENT_SCHEMA_KEY);
 
@@ -294,9 +297,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function beforeContent(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function beforeContent(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::BEFORE_CONTENT_SCHEMA_KEY);
 
@@ -304,9 +307,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function afterContent(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function afterContent(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::AFTER_CONTENT_SCHEMA_KEY);
 
@@ -314,9 +317,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function aboveErrorMessage(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function aboveErrorMessage(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::ABOVE_ERROR_MESSAGE_SCHEMA_KEY);
 
@@ -324,9 +327,9 @@ abstract class Field extends Component implements HasValidationConstraints
     }
 
     /**
-     * @param Schema|array<Component|Action|ActionGroup|string|Markup|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components
+     * @param Schema|array<Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface>|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components
      */
-    public function belowErrorMessage(Schema|array|Component|Action|ActionGroup|string|Markup|TranslatableInterface|Closure|null $components): static
+    public function belowErrorMessage(Schema|array|Component|Action|ActionGroup|string|Markup|Template|TranslatableInterface|Closure|null $components): static
     {
         $this->childComponents($components, static::BELOW_ERROR_MESSAGE_SCHEMA_KEY);
 

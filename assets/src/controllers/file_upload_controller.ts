@@ -1,9 +1,13 @@
 import { Controller } from "@hotwired/stimulus";
-import { resolveLiveHost } from "@sylament/schemas/utils/live_host.js";
 import {
   callSchemaComponentMethod,
+  type FileUploadConnectDetail,
+  type FileUploadInitDetail,
+  type FileUploadPreConnectDetail,
+  NoLiveHostError,
+  resolveLiveHost,
   uploadSchemaComponentFile,
-} from "@sylament/schemas/utils/schema_component_method.js";
+} from "@sylament/support";
 import type { Component } from "@symfony/ux-live-component";
 import Cropper from "cropperjs";
 import * as FilePond from "filepond";
@@ -26,6 +30,8 @@ FilePond.registerPlugin(
   FilePondPluginImageResize,
   FilePondPluginImageTransform,
 );
+
+let initialized = false;
 
 const MAX_FILES_WARNING = "Max files";
 /** The token the server renders in place of the file name, which only the browser knows. */
@@ -71,6 +77,10 @@ type ImageResizeMode = FilePond.FilePondOptions["imageResizeMode"];
  * server's re-rendered `state`/`uploadedFiles` values are the file list's only truth — the pond's
  * own subtree is `data-live-ignore`, so this controller reconciles it by hand after each morph the
  * way Filament's `$watch('state')` does.
+ *
+ * Its lifecycle bubbles from the element: `sy:file-upload-init` with the FilePond module once per
+ * page before the first pond, `sy:file-upload-pre-connect` with the options `FilePond.create()`
+ * then receives, and `sy:file-upload-connect` with the pond.
  *
  * FilePond measures its layout at create time and renders a zero-height panel inside a hidden
  * container, so the pond is built only once the element is visible and a resize/intersection pair
@@ -266,7 +276,17 @@ export default class extends Controller<HTMLElement> {
         this.#host = host;
         this.#init();
       },
-      () => this.#showError(this.uploadErrorMessageValue),
+      (error: unknown) => {
+        if (error instanceof NoLiveHostError) {
+          if (generation === this.#generation) {
+            this.disconnect();
+          }
+
+          return;
+        }
+
+        this.#showError(this.uploadErrorMessageValue);
+      },
     );
   }
 
@@ -454,7 +474,28 @@ export default class extends Controller<HTMLElement> {
       this.#initializing = true;
 
       const input = this.inputTarget;
-      const pond = FilePond.create(input, this.#options());
+
+      if (!initialized) {
+        initialized = true;
+        this.dispatch("file-upload-init", {
+          prefix: "sy",
+          detail: { FilePond } satisfies FileUploadInitDetail,
+        });
+      }
+
+      const options = this.#options();
+
+      this.dispatch("file-upload-pre-connect", {
+        prefix: "sy",
+        detail: { options } satisfies FileUploadPreConnectDetail,
+      });
+
+      const pond = FilePond.create(input, options);
+
+      this.dispatch("file-upload-connect", {
+        prefix: "sy",
+        detail: { instance: pond } satisfies FileUploadConnectDetail,
+      });
 
       this.#input = input;
       this.#pond = pond;
@@ -465,7 +506,7 @@ export default class extends Controller<HTMLElement> {
     }
   }
 
-  #options(): FilePond.FilePondOptions {
+  #options(): FilePond.FilePondOptions & Record<string, unknown> {
     return {
       allowMultiple: this.multipleValue,
       allowPaste: this.pasteableValue,

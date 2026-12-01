@@ -1,6 +1,6 @@
 import { Controller } from "@hotwired/stimulus";
-import { callSchemaComponentMethod } from "@sylament/schemas/utils/schema_component_method.js";
-import { type Component, getComponent } from "@symfony/ux-live-component";
+import { callSchemaComponentMethod, NoLiveHostError, resolveLiveHost } from "@sylament/support";
+import type { Component } from "@symfony/ux-live-component";
 import {
   Select,
   type SelectLabel,
@@ -10,7 +10,7 @@ import {
   type SelectState,
 } from "../utils/select.js";
 
-const REFRESH_EVENT = "sylament:select-refresh-selected-option-label";
+const REFRESH_EVENT = "sy:select-refresh-selected-option-label";
 const SEARCH_METHOD = "getSearchResultsForJs";
 const INLINE_PREFIX_CLASS = "sy-fo-select-has-inline-prefix";
 const CONTAINER_INLINE_PREFIX_CLASS = "sy-fo-select-ctn-has-inline-prefix";
@@ -133,13 +133,17 @@ export default class extends Controller<HTMLSelectElement> {
   }
 
   async #connect(generation: number): Promise<void> {
-    const root = this.element.closest('[data-controller~="live"]');
+    let component: Component;
 
-    if (!(root instanceof HTMLElement)) {
-      throw new Error("The sylament--forms--select controller needs a live component host.");
+    try {
+      component = await resolveLiveHost(this.element);
+    } catch (error) {
+      if (error instanceof NoLiveHostError) {
+        return;
+      }
+
+      throw error;
     }
-
-    const component = await resolveHost(root);
 
     if (generation !== this.#generation) {
       return;
@@ -308,27 +312,6 @@ export default class extends Controller<HTMLSelectElement> {
     }
 
     return isBlank(raw) ? "" : String(raw);
-  }
-}
-
-async function resolveHost(root: HTMLElement): Promise<Component> {
-  try {
-    return await getComponent(root);
-  } catch {
-    await new Promise<void>((resolve) => {
-      const onConnect = (event: Event): void => {
-        if (event.target !== root) {
-          return;
-        }
-
-        root.removeEventListener("live:connect", onConnect);
-        resolve();
-      };
-
-      root.addEventListener("live:connect", onConnect);
-    });
-
-    return getComponent(root);
   }
 }
 

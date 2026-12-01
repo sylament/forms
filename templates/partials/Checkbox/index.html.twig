@@ -1,18 +1,20 @@
 {% set input %}
-    <input {{ attrs({
-        type: 'checkbox',
-        class: 'sy-checkbox sy-fo-checkbox',
-        id: component.getId,
-        name: component.getName,
-        'data-model': component.getDataModel,
-        checked: component.getState,
-        required: component.isMarkedAsRequired,
-        disabled: component.isDisabled,
-        autofocus: component.isAutofocused,
-    }, component.getAccessibilityAttributes, component.getExtraInputAttributes) }}>
+    {% block checkbox_control %}
+        <input {{ sy_attrs({
+            type: 'checkbox',
+            class: 'sy-checkbox sy-fo-checkbox',
+            id: component.getId,
+            name: component.getName,
+            'data-model': component.getDataModel,
+            checked: component.getState,
+            required: component.isMarkedAsRequired,
+            disabled: component.isDisabled,
+            autofocus: component.isAutofocused,
+        }, component.getAccessibilityAttributes, component.getExtraInputAttributes) }}>
+    {% endblock checkbox_control %}
 {% endset %}
 
-<twig:SylamentForms:FieldWrapper :field="component">
+<twig:component :is="component.getFieldWrapperView" :field="component">
     <twig:block name="labelPrefix">{% if component.isInline %}{{ input }}{% endif %}</twig:block>
     <twig:block name="content">{% if not component.isInline %}{{ input }}{% endif %}</twig:block>
-</twig:SylamentForms:FieldWrapper>
+</twig:component>

@@ -33,7 +33,7 @@ class FileUpload extends BaseFileUpload
 
     private const string EDITOR_ICON_FLIP_VERTICAL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" data-slot="icon"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m17 3l-5 5l-5-5h10m0 18l-5-5l-5 5h10M4 12H2m8 0H8m8 0h-2m8 0h-2"/></svg>';
 
-    protected string|Closure|null $template = '@SylamentForms/partials/FileUpload/index.html.twig';
+    protected string $template = '@SylamentForms/partials/FileUpload/index.html.twig';
 
     protected string|Closure|null $imagePreviewHeight = null;
 
@@ -602,7 +602,7 @@ class FileUpload extends BaseFileUpload
     /**
      * The editor toolbar, Filament's three groups and thirteen actions; each entry names the controller
      * method and params the partial binds through `stimulus_action()`, where Filament carries an Alpine
-     * expression. A custom icon is a `Markup`, rendered raw by `generateIconHtml()`.
+     * expression. A custom icon is a `Markup`, rendered raw by `sy_generate_icon_html()`.
      *
      * @return array<string, list<array{label: string, icon: string|Markup, alias: string, method: string, params: array<string, int|float|string>}>>
      */
@@ -637,11 +637,12 @@ class FileUpload extends BaseFileUpload
      * a non-scalar value, Stimulus's `Object` reader throws on an array, and the controller's
      * `Object` values want one shape whether or not the field holds a file.
      *
-     * @return array<string, mixed>
+     * @return array<array-key, mixed>
      */
     public function getExtraTemplateData(): array
     {
         return [
+            ...parent::getExtraTemplateData(),
             'uploadedFiles' => (object) ($this->getUploadedFiles() ?? []),
             'stateMap' => (object) wrap($this->getRawState()),
             'mimeTypeMap' => (object) $this->getMimeTypeMap(),

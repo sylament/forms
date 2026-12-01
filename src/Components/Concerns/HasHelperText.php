@@ -9,6 +9,7 @@ use Sylament\Forms\Components\FusedGroup;
 use Sylament\Schemas\Components\Component;
 use Sylament\Schemas\Components\Text;
 use Sylament\Schemas\Schema;
+use Sylament\Support\Twig\Template;
 use Symfony\Contracts\Translation\TranslatableInterface;
 use Twig\Markup;
 
@@ -19,10 +20,10 @@ trait HasHelperText
 {
     protected ?Closure $helperTextSchema = null;
 
-    public function helperText(string|Markup|TranslatableInterface|Closure|null $text): static
+    public function helperText(string|Markup|Template|TranslatableInterface|Closure|null $text): static
     {
         $this->helperTextSchema = static function (Component $component) use ($text): ?Schema {
-            $content = $component->translateText($component->evaluate($text));
+            $content = $component->translateText($component->renderTemplate($component->evaluate($text)));
 
             if (blank($content)) {
                 return null;
@@ -49,7 +50,7 @@ trait HasHelperText
             (!$this->helperTextSchema instanceof Closure)
             || (($this->childComponents[static::BELOW_CONTENT_SCHEMA_KEY] ?? null) !== $this->helperTextSchema)
             || blank($this->getId())
-            || ($this->getContainer()->getFieldWrapperView() === FusedGroup::PLAIN_FIELD_WRAPPER_VIEW)
+            || ($this->getFieldWrapperView() === FusedGroup::PLAIN_FIELD_WRAPPER_VIEW)
         ) {
             return null;
         }
